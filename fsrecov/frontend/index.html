@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>fsrecov — File System Recovery & Optimization Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c0f;
+  --bg2: #0f1115;
+  --bg3: #141820;
+  --surface: #1a1f2a;
+  --surface2: #1f2535;
+  --border: #252d3d;
+  --border2: #2e3a50;
+  --text: #e8ecf4;
+  --text2: #8b95a8;
+  --text3: #4d5a6e;
+  --accent: #00d4ff;
+  --accent2: #0099cc;
+  --green: #00e676;
+  --green2: #00c853;
+  --amber: #ffab00;
+  --amber2: #ff8f00;
+  --red: #ff5252;
+  --red2: #d32f2f;
+  --purple: #bb86fc;
+  --coral: #ff7043;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Syne', sans-serif;
+  --r: 6px;
+  --r2: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* ── HEADER ── */
+.header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2rem; height: 52px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+.logo {
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  display: flex; align-items: center; gap: 10px;
+}
+.logo-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(0.7)} }
+
+.nav { display: flex; gap: 4px; }
+.nav-btn {
+  padding: 5px 14px; border-radius: var(--r);
+  border: 1px solid transparent;
+  background: none; color: var(--text2);
+  font-family: var(--font-mono); font-size: 12px;
+  cursor: pointer; transition: all 0.15s;
+}
+.nav-btn:hover { color: var(--text); background: var(--surface); }
+.nav-btn.active { color: var(--accent); border-color: var(--accent); background: rgba(0,212,255,0.06); }
+
+.header-right { display: flex; align-items: center; gap: 12px; }
+.status-pill {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 20px;
+  background: rgba(0,230,118,0.08); border: 1px solid rgba(0,230,118,0.2);
+  font-size: 11px; color: var(--green);
+}
+.status-dot { width: 5px; height: 5px; background: var(--green); border-radius: 50%; animation: pulse 1.5s ease-in-out infinite; }
+
+/* ── MAIN LAYOUT ── */
+.app { display: flex; height: calc(100vh - 52px); }
+.sidebar {
+  width: 220px; flex-shrink: 0;
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  overflow-y: auto;
+}
+.main { flex: 1; overflow-y: auto; padding: 1.5rem; }
+
+/* ── SIDEBAR ── */
+.sidebar-section { padding: 1rem; border-bottom: 1px solid var(--border); }
+.sidebar-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--text3); margin-bottom: 8px; font-weight: 500;
+}
+.sidebar-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: var(--r);
+  cursor: pointer; transition: all 0.12s;
+  font-size: 12px; color: var(--text2);
+  border: 1px solid transparent;
+}
+.sidebar-item:hover { background: var(--surface); color: var(--text); }
+.sidebar-item.active { background: var(--surface); color: var(--accent); border-color: var(--border2); }
+.sidebar-icon {
+  width: 18px; height: 18px; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; flex-shrink: 0;
+}
+.icon-coral { background: rgba(255,112,67,0.15); color: var(--coral); }
+.icon-purple { background: rgba(187,134,252,0.15); color: var(--purple); }
+.icon-teal { background: rgba(0,212,255,0.1); color: var(--accent); }
+.icon-green { background: rgba(0,230,118,0.1); color: var(--green); }
+.icon-amber { background: rgba(255,171,0,0.1); color: var(--amber); }
+
+.disk-mini { padding: 1rem; }
+.disk-bar-wrap { margin-bottom: 8px; }
+.disk-bar-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--text2); margin-bottom: 3px; }
+.disk-bar { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+.disk-bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s; }
+
+/* ── PANELS ── */
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── GRID HELPERS ── */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+
+/* ── CARDS ── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 1.25rem;
+}
+.card-title {
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--text3); margin-bottom: 1rem; font-weight: 500;
+  display: flex; align-items: center; gap: 6px;
+}
+.card-title span { color: var(--text3); }
+
+.metric-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r2); padding: 1rem;
+}
+.metric-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 6px; }
+.metric-val { font-size: 28px; font-weight: 700; line-height: 1; font-family: var(--font-display); }
+.metric-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+.val-green { color: var(--green); }
+.val-amber { color: var(--amber); }
+.val-red { color: var(--red); }
+.val-accent { color: var(--accent); }
+.val-purple { color: var(--purple); }
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 16px; border-radius: var(--r);
+  border: 1px solid var(--border2);
+  background: var(--surface); color: var(--text);
+  font-family: var(--font-mono); font-size: 12px;
+  cursor: pointer; transition: all 0.15s; user-select: none;
+}
+.btn:hover { background: var(--surface2); border-color: var(--text3); }
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; }
+.btn-primary:hover { background: #00bbdd; border-color: #00bbdd; }
+.btn-danger { background: rgba(255,82,82,0.1); color: var(--red); border-color: rgba(255,82,82,0.3); }
+.btn-danger:hover { background: rgba(255,82,82,0.2); }
+.btn-success { background: rgba(0,230,118,0.1); color: var(--green); border-color: rgba(0,230,118,0.3); }
+.btn-success:hover { background: rgba(0,230,118,0.2); }
+.btn-amber { background: rgba(255,171,0,0.1); color: var(--amber); border-color: rgba(255,171,0,0.3); }
+.btn-amber:hover { background: rgba(255,171,0,0.2); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── PROGRESS BARS ── */
+.progress { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin: 4px 0; }
+.progress-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+
+/* ── LOG ── */
+.log-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 10px 12px;
+  font-size: 11px; line-height: 1.8;
+  max-height: 200px; overflow-y: auto;
+  font-family: var(--font-mono);
+}
+.log-ok { color: var(--green); }
+.log-warn { color: var(--amber); }
+.log-err { color: var(--red); }
+.log-info { color: var(--accent); }
+.log-dim { color: var(--text3); }
+
+/* ── BLOCK MAP ── */
+.block-map {
+  display: grid;
+  grid-template-columns: repeat(32, 1fr);
+  gap: 2px;
+}
+.block {
+  height: 12px; border-radius: 1.5px;
+  cursor: pointer; transition: opacity 0.1s;
+  position: relative;
+}
+.block:hover { opacity: 0.7; }
+.b-free { background: var(--surface2); }
+.b-used { background: #378ADD; }
+.b-frag { background: var(--amber); }
+.b-bad { background: var(--red); }
+.b-sys { background: var(--purple); }
+.b-journal { background: var(--coral); }
+.b-recover { background: var(--green); animation: blink 0.5s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0.4} }
+
+/* ── FILE TREE ── */
+.file-tree { font-size: 12px; }
+.tree-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border-radius: var(--r);
+  cursor: pointer; transition: background 0.1s;
+  user-select: none;
+}
+.tree-item:hover { background: var(--surface); }
+.tree-item.selected { background: var(--surface2); color: var(--accent); }
+.tree-icon { font-size: 12px; width: 16px; text-align: center; }
+.tree-children { margin-left: 20px; border-left: 1px solid var(--border); padding-left: 8px; }
+
+/* ── INODE TABLE ── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 11px; }
+th {
+  text-align: left; padding: 6px 10px;
+  border-bottom: 1px solid var(--border2);
+  color: var(--text3); font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px;
+}
+td { padding: 6px 10px; border-bottom: 1px solid var(--border); color: var(--text2); }
+tr:hover td { background: var(--surface); }
+.badge {
+  display: inline-block; padding: 1px 6px; border-radius: 3px;
+  font-size: 10px; font-weight: 500;
+}
+.badge-green { background: rgba(0,230,118,0.1); color: var(--green); }
+.badge-red { background: rgba(255,82,82,0.1); color: var(--red); }
+.badge-amber { background: rgba(255,171,0,0.1); color: var(--amber); }
+.badge-blue { background: rgba(55,138,221,0.1); color: #5ba4e8; }
+.badge-purple { background: rgba(187,134,252,0.1); color: var(--purple); }
+
+/* ── SEEK ARM CANVAS ── */
+#seekCanvas { border: 1px solid var(--border); border-radius: var(--r); background: var(--bg); display: block; width: 100%; }
+
+/* ── CRASH SIM ── */
+.crash-severity {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+  margin: 12px 0;
+}
+.sev-card {
+  padding: 12px; border-radius: var(--r);
+  border: 1px solid var(--border); cursor: pointer;
+  transition: all 0.15s; text-align: center;
+}
+.sev-card:hover, .sev-card.active { border-color: var(--accent); background: var(--surface); }
+.sev-card.active.mild { border-color: var(--green); background: rgba(0,230,118,0.05); }
+.sev-card.active.moderate { border-color: var(--amber); background: rgba(255,171,0,0.05); }
+.sev-card.active.severe { border-color: var(--red); background: rgba(255,82,82,0.05); }
+.sev-name { font-size: 12px; font-weight: 500; margin-top: 4px; }
+.sev-desc { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+/* ── FRAG CHART ── */
+#fragCanvas { display: block; width: 100%; }
+
+/* ── INPUT ── */
+input[type=text], select, textarea {
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  color: var(--text);
+  font-family: var(--font-mono); font-size: 12px;
+  padding: 7px 10px;
+  outline: none; transition: border-color 0.15s;
+  width: 100%;
+}
+input[type=text]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+select option { background: var(--bg2); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+
+.input-row { display: flex; gap: 8px; align-items: center; }
+.input-label { font-size: 11px; color: var(--text3); white-space: nowrap; min-width: 80px; }
+
+/* ── TABS ── */
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 1rem; }
+.tab {
+  padding: 8px 16px; font-size: 12px; cursor: pointer;
+  color: var(--text3); border-bottom: 2px solid transparent;
+  margin-bottom: -1px; transition: all 0.12s;
+}
+.tab:hover { color: var(--text2); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── TOAST ── */
+.toast-wrap { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 999; display: flex; flex-direction: column; gap: 6px; }
+.toast {
+  padding: 10px 16px; border-radius: var(--r);
+  font-size: 12px; animation: toastIn 0.3s ease;
+  max-width: 300px;
+}
+@keyframes toastIn { from{transform:translateX(20px);opacity:0} to{transform:none;opacity:1} }
+.toast-ok { background: rgba(0,230,118,0.12); border: 1px solid rgba(0,230,118,0.3); color: var(--green); }
+.toast-err { background: rgba(255,82,82,0.12); border: 1px solid rgba(255,82,82,0.3); color: var(--red); }
+.toast-info { background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.25); color: var(--accent); }
+
+/* ── PAGE TITLE ── */
+.page-title {
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 700;
+  letter-spacing: -0.02em; margin-bottom: 0.25rem;
+}
+.page-sub { font-size: 12px; color: var(--text3); margin-bottom: 1.5rem; }
+
+/* ── OVERVIEW HERO ── */
+.hero {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 12px; padding: 2rem;
+  margin-bottom: 1.5rem;
+  position: relative; overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 80% 50%, rgba(0,212,255,0.04) 0%, transparent 70%);
+  pointer-events: none;
+}
+.hero-title { font-family: var(--font-display); font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 0.5rem; }
+.hero-title span { color: var(--accent); }
+.hero-sub { font-size: 13px; color: var(--text2); max-width: 500px; margin-bottom: 1.5rem; }
+
+/* ── MISC ── */
+.divider { height: 1px; background: var(--border); margin: 1rem 0; }
+.mt1 { margin-top: 0.75rem; }
+.mt2 { margin-top: 1.25rem; }
+.flex { display: flex; }
+.gap1 { gap: 8px; }
+.gap2 { gap: 12px; }
+.items-center { align-items: center; }
+.justify-between { justify-content: space-between; }
+.text-sm { font-size: 11px; }
+.text-xs { font-size: 10px; }
+.color-text2 { color: var(--text2); }
+.color-text3 { color: var(--text3); }
+.color-green { color: var(--green); }
+.color-amber { color: var(--amber); }
+.color-red { color: var(--red); }
+.color-accent { color: var(--accent); }
+.color-purple { color: var(--purple); }
+.w-full { width: 100%; }
+.mb1 { margin-bottom: 0.5rem; }
+.mb2 { margin-bottom: 1rem; }
+.nowrap { white-space: nowrap; }
+
+/* ── RECOVER ANIMATION ── */
+.recover-progress { display: none; }
+.recover-progress.active { display: block; }
+
+/* ── SEEK ALGORITHM STAT ── */
+.algo-stat {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 10px; border-radius: var(--r);
+  border: 1px solid var(--border); margin-bottom: 4px;
+  transition: border-color 0.15s;
+}
+.algo-stat.best { border-color: var(--green); background: rgba(0,230,118,0.04); }
+
+/* ── ABOUT PAGE ── */
+.module-card {
+  padding: 1.5rem; border-radius: var(--r2);
+  border: 1px solid var(--border);
+  background: var(--bg2);
+}
+.module-tag {
+  display: inline-block; padding: 3px 10px;
+  border-radius: 20px; font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  margin-bottom: 0.75rem;
+}
+.tag-coral { background: rgba(255,112,67,0.12); color: var(--coral); border: 1px solid rgba(255,112,67,0.2); }
+.tag-purple { background: rgba(187,134,252,0.12); color: var(--purple); border: 1px solid rgba(187,134,252,0.2); }
+.tag-teal { background: rgba(0,212,255,0.1); color: var(--accent); border: 1px solid rgba(0,212,255,0.2); }
+
+.feature-list { list-style: none; margin-top: 0.75rem; }
+.feature-list li {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 12px; color: var(--text2); padding: 3px 0;
+}
+.feature-list li::before { content: '›'; color: var(--accent); font-size: 14px; line-height: 1.4; flex-shrink: 0; }
+
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    fsrecov
+  </div>
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showPanel('overview')">overview</button>
+    <button class="nav-btn" onclick="showPanel('filesystem')">file system</button>
+    <button class="nav-btn" onclick="showPanel('recovery')">recovery</button>
+    <button class="nav-btn" onclick="showPanel('optimization')">optimization</button>
+    <button class="nav-btn" onclick="showPanel('about')">about</button>
+  </nav>
+  <div class="header-right">
+    <div class="status-pill"><div class="status-dot"></div><span id="statusText">kernel active</span></div>
+  </div>
+</header>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">navigation</div>
+      <div class="sidebar-item active" onclick="showPanel('overview')"><div class="sidebar-icon icon-teal">◈</div>Overview</div>
+      <div class="sidebar-item" onclick="showPanel('filesystem')"><div class="sidebar-icon icon-purple">⊞</div>File System Mgr</div>
+      <div class="sidebar-item" onclick="showPanel('recovery')"><div class="sidebar-icon icon-coral">⚡</div>Recovery Engine</div>
+      <div class="sidebar-item" onclick="showPanel('optimization')"><div class="sidebar-icon icon-green">◎</div>Optimization</div>
+      <div class="sidebar-item" onclick="showPanel('about')"><div class="sidebar-icon icon-amber">✦</div>About</div>
+    </div>
+    <div class="sidebar-section disk-mini">
+      <div class="sidebar-label">virtual disk</div>
+      <div class="disk-bar-wrap">
+        <div class="disk-bar-label"><span>sda1 · ext4</span><span id="sb1-pct">61%</span></div>
+        <div class="disk-bar"><div class="disk-bar-fill" id="sb1" style="width:61%;background:#378ADD"></div></div>
+      </div>
+      <div class="disk-bar-wrap">
+        <div class="disk-bar-label"><span>sdb1 · btrfs</span><span id="sb2-pct">82%</span></div>
+        <div class="disk-bar"><div class="disk-bar-fill" id="sb2" style="width:82%;background:var(--amber)"></div></div>
+      </div>
+      <div class="disk-bar-wrap">
+        <div class="disk-bar-label"><span>sdc1 · ntfs</span><span id="sb3-pct">24%</span></div>
+        <div class="disk-bar"><div class="disk-bar-fill" id="sb3" style="width:24%;background:var(--green)"></div></div>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">quick stats</div>
+      <div style="font-size:11px;color:var(--text2);line-height:2">
+        <div class="flex justify-between"><span>total blocks</span><span class="color-accent" id="sb-total">1024</span></div>
+        <div class="flex justify-between"><span>used</span><span id="sb-used">623</span></div>
+        <div class="flex justify-between"><span>free</span><span class="color-green" id="sb-free">401</span></div>
+        <div class="flex justify-between"><span>bad sectors</span><span class="color-red" id="sb-bad">7</span></div>
+        <div class="flex justify-between"><span>files</span><span id="sb-files">48</span></div>
+        <div class="flex justify-between"><span>dirs</span><span id="sb-dirs">12</span></div>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">health</div>
+      <div style="font-size:24px;font-weight:700;font-family:var(--font-display);color:var(--green)" id="sb-health">87%</div>
+      <div style="font-size:10px;color:var(--text3);margin-top:2px">system health score</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ══ OVERVIEW PANEL ══ -->
+    <div class="panel active" id="panel-overview">
+      <div class="hero">
+        <div class="hero-title">File System<br><span>Recovery & Optimization</span></div>
+        <div class="hero-sub">A full simulation of virtual disk management — inode tables, directory structures, free-space bitmaps, crash recovery, and I/O optimization. All running on a virtual 4 MB block device.</div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="showPanel('filesystem')">▶ open file system</button>
+          <button class="btn btn-danger" onclick="showPanel('recovery')">⚡ simulate crash</button>
+          <button class="btn btn-success" onclick="showPanel('optimization')">◎ optimize</button>
+        </div>
+      </div>
+
+      <div class="grid4 mb2">
+        <div class="metric-card">
+          <div class="metric-label">health score</div>
+          <div class="metric-val val-green" id="ov-health">87%</div>
+          <div class="metric-sub">↑ +4pts today</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">lost clusters</div>
+          <div class="metric-val val-amber" id="ov-clusters">142</div>
+          <div class="metric-sub">sda1 · sdb1</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">fragmentation</div>
+          <div class="metric-val val-amber" id="ov-frag">23%</div>
+          <div class="metric-sub">threshold: 15%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">recoverable</div>
+          <div class="metric-val val-accent" id="ov-recover">4.2 GB</div>
+          <div class="metric-sub">estimated space</div>
+        </div>
+      </div>
+
+      <div class="grid2 mb2">
+        <div class="card">
+          <div class="card-title">block map — sda1</div>
+          <div class="block-map" id="ov-blockmap"></div>
+          <div class="flex gap2 mt1" style="font-size:10px;color:var(--text3);flex-wrap:wrap;gap:10px">
+            <span><span style="display:inline-block;width:8px;height:8px;background:#378ADD;border-radius:2px;margin-right:3px"></span>used</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--amber);border-radius:2px;margin-right:3px"></span>fragmented</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--red);border-radius:2px;margin-right:3px"></span>bad sector</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--purple);border-radius:2px;margin-right:3px"></span>system</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--surface2);border-radius:2px;margin-right:3px"></span>free</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">recent log</div>
+          <div class="log-box" id="ov-log">
+            <div class="log-info">[boot] fsrecov v2.4.1 initialized</div>
+            <div class="log-dim">[boot] mounting 3 virtual drives</div>
+            <div class="log-warn">[warn] sdb1 usage 82% — defrag recommended</div>
+            <div class="log-warn">[warn] 142 lost clusters on sda1</div>
+            <div class="log-ok">[ok  ] SMART status: all drives passing</div>
+            <div class="log-info">[info] 4.2 GB estimated recoverable</div>
+          </div>
+          <div class="mt1 flex gap1">
+            <button class="btn" onclick="runQuickScan()">↻ quick scan</button>
+            <button class="btn btn-success" onclick="showPanel('recovery')">⚡ full recovery</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">issue tracker</div>
+        <div id="issue-list"></div>
+      </div>
+    </div>
+
+    <!-- ══ FILE SYSTEM PANEL ══ -->
+    <div class="panel" id="panel-filesystem">
+      <div class="page-title">File System Manager</div>
+      <div class="page-sub">Virtual ext4-style file system with inode table, directory tree, and free-space bitmap. Block size: 4 KB · Total: 1024 blocks</div>
+
+      <div class="tabs" id="fs-tabs">
+        <div class="tab active" onclick="switchFsTab('browser')">directory browser</div>
+        <div class="tab" onclick="switchFsTab('inode')">inode table</div>
+        <div class="tab" onclick="switchFsTab('bitmap')">free space bitmap</div>
+        <div class="tab" onclick="switchFsTab('ops')">file operations</div>
+      </div>
+
+      <!-- Directory browser -->
+      <div class="tab-content active" id="fstab-browser">
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">directory tree</div>
+            <div class="file-tree" id="dir-tree"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">file details</div>
+            <div id="file-detail">
+              <div style="color:var(--text3);font-size:12px;padding:1rem 0">Select a file or directory to view details</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inode table -->
+      <div class="tab-content" id="fstab-inode">
+        <div class="card">
+          <div class="card-title flex justify-between items-center w-full">
+            <span>inode table (48 entries)</span>
+            <input type="text" id="inode-search" placeholder="search filename..." style="width:180px" oninput="filterInodes()">
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>inode#</th><th>name</th><th>type</th><th>size</th><th>blocks</th><th>permissions</th><th>modified</th><th>status</th></tr></thead>
+              <tbody id="inode-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bitmap -->
+      <div class="tab-content" id="fstab-bitmap">
+        <div class="card mb2">
+          <div class="card-title">free space bitmap — 1024 blocks (4 KB each)</div>
+          <div class="block-map" id="fs-bitmap" style="grid-template-columns:repeat(32,1fr)"></div>
+          <div class="flex gap2 mt1" style="font-size:10px;color:var(--text3);flex-wrap:wrap;gap:10px">
+            <span><span style="display:inline-block;width:8px;height:8px;background:#378ADD;border-radius:2px;margin-right:3px"></span>file data</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--amber);border-radius:2px;margin-right:3px"></span>fragmented</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--red);border-radius:2px;margin-right:3px"></span>bad sector</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--purple);border-radius:2px;margin-right:3px"></span>system/reserved</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--coral);border-radius:2px;margin-right:3px"></span>journal</span>
+            <span><span style="display:inline-block;width:8px;height:8px;background:var(--surface2);border-radius:2px;margin-right:3px"></span>free</span>
+          </div>
+        </div>
+        <div class="grid3">
+          <div class="metric-card"><div class="metric-label">total blocks</div><div class="metric-val val-accent">1024</div><div class="metric-sub">4 KB each = 4 MB disk</div></div>
+          <div class="metric-card"><div class="metric-label">used blocks</div><div class="metric-val val-amber" id="bm-used">623</div><div class="metric-sub" id="bm-used-pct">60.8%</div></div>
+          <div class="metric-card"><div class="metric-label">free blocks</div><div class="metric-val val-green" id="bm-free">401</div><div class="metric-sub" id="bm-free-pct">39.2% available</div></div>
+        </div>
+      </div>
+
+      <!-- File operations -->
+      <div class="tab-content" id="fstab-ops">
+        <div class="grid2">
+          <div class="card">
+            <div class="card-title">create file</div>
+            <div class="mb1">
+              <div class="input-label mb1">path</div>
+              <input type="text" id="op-path" placeholder="/home/user/newfile.txt" value="/home/user/">
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">filename</div>
+              <input type="text" id="op-name" placeholder="document.txt">
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">size (KB)</div>
+              <input type="text" id="op-size" placeholder="64" value="64">
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">content</div>
+              <textarea id="op-content" style="resize:vertical;min-height:60px" placeholder="File content here..."></textarea>
+            </div>
+            <div class="btn-row mt1">
+              <button class="btn btn-primary" onclick="createFile()">+ create</button>
+              <button class="btn" onclick="createDir()">+ mkdir</button>
+              <button class="btn btn-danger" onclick="deleteFile()">✕ delete</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">read / write simulation</div>
+            <div class="mb1">
+              <div class="input-label mb1">file path</div>
+              <input type="text" id="rw-path" placeholder="/home/user/document.txt">
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">operation</div>
+              <select id="rw-op">
+                <option>sequential read</option>
+                <option>sequential write</option>
+                <option>random read</option>
+                <option>random write</option>
+              </select>
+            </div>
+            <button class="btn btn-amber mt1" onclick="simulateRW()">▶ simulate I/O</button>
+            <div class="mt1" id="rw-output"></div>
+            <div class="divider"></div>
+            <div class="card-title">operation log</div>
+            <div class="log-box" id="op-log">
+              <div class="log-dim">Waiting for operations...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ RECOVERY PANEL ══ -->
+    <div class="panel" id="panel-recovery">
+      <div class="page-title">Recovery Engine</div>
+      <div class="page-sub">Simulate disk crashes, corrupt sectors, wipe journals — then recover using WAL replay, inode scanning, and bad-sector remapping</div>
+
+      <div class="grid2 mb2">
+        <div class="card">
+          <div class="card-title">crash simulator</div>
+          <div class="crash-severity">
+            <div class="sev-card mild active" onclick="selectSeverity('mild',this)">
+              <div style="font-size:18px;color:var(--green)">●</div>
+              <div class="sev-name" style="color:var(--green)">mild</div>
+              <div class="sev-desc">random bit flips<br>3–8% sectors</div>
+            </div>
+            <div class="sev-card moderate" onclick="selectSeverity('moderate',this)">
+              <div style="font-size:18px;color:var(--amber)">◆</div>
+              <div class="sev-name" style="color:var(--amber)">moderate</div>
+              <div class="sev-desc">inode corruption<br>partial journal loss</div>
+            </div>
+            <div class="sev-card severe" onclick="selectSeverity('severe',this)">
+              <div style="font-size:18px;color:var(--red)">▲</div>
+              <div class="sev-name" style="color:var(--red)">severe</div>
+              <div class="sev-desc">superblock + MBR<br>total journal wipe</div>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-danger" onclick="triggerCrash()">⚡ trigger crash</button>
+            <button class="btn btn-success" onclick="runRecovery()">↑ run recovery</button>
+            <button class="btn" onclick="resetDisk()">↺ reset disk</button>
+          </div>
+          <div class="mt2">
+            <div class="recover-progress" id="rec-progress">
+              <div class="card-title">recovery progress</div>
+              <div id="rec-steps"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">disk state</div>
+          <div class="block-map mb1" id="crash-blockmap" style="grid-template-columns:repeat(32,1fr)"></div>
+          <div class="divider"></div>
+          <div class="card-title">crash / recovery log</div>
+          <div class="log-box" id="crash-log">
+            <div class="log-ok">[ready] disk state nominal</div>
+            <div class="log-dim">[ready] journal: 0 pending entries</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">recovery techniques</div>
+          <div class="tabs" id="rec-tech-tabs">
+            <div class="tab active" onclick="switchRecTab('journal')">WAL journal</div>
+            <div class="tab" onclick="switchRecTab('inode')">inode scan</div>
+            <div class="tab" onclick="switchRecTab('backup')">snapshots</div>
+          </div>
+          <div class="tab-content active" id="rectab-journal">
+            <div style="font-size:12px;color:var(--text2);margin-bottom:1rem">Write-ahead logging ensures every disk write is recorded in the journal before being applied. On crash, uncommitted entries are replayed.</div>
+            <div id="journal-entries"></div>
+            <button class="btn btn-amber mt1" onclick="replayJournal()">▶ replay journal</button>
+          </div>
+          <div class="tab-content" id="rectab-inode">
+            <div style="font-size:12px;color:var(--text2);margin-bottom:1rem">Scan every block for valid inode magic bytes (0xEF53) to recover files even without a valid directory or superblock.</div>
+            <button class="btn btn-primary mt1 mb1" onclick="runInodeScan()">↻ scan for orphaned inodes</button>
+            <div id="orphan-list"></div>
+          </div>
+          <div class="tab-content" id="rectab-backup">
+            <div style="font-size:12px;color:var(--text2);margin-bottom:1rem">Point-in-time snapshots of the virtual disk. Restore to any saved checkpoint instantly.</div>
+            <div id="snapshot-list"></div>
+            <button class="btn btn-primary mt1" onclick="takeSnapshot()">+ take snapshot</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">bad sector map</div>
+          <div id="bad-sector-display"></div>
+          <div class="divider"></div>
+          <div class="card-title">recovery metrics</div>
+          <div class="grid2" style="gap:8px">
+            <div class="metric-card"><div class="metric-label">files recovered</div><div class="metric-val val-green" id="rec-files">0</div></div>
+            <div class="metric-card"><div class="metric-label">data restored</div><div class="metric-val val-accent" id="rec-data">0 MB</div></div>
+            <div class="metric-card"><div class="metric-label">bad sectors</div><div class="metric-val val-red" id="rec-bad">7</div></div>
+            <div class="metric-card"><div class="metric-label">journal entries</div><div class="metric-val val-purple" id="rec-journal">0</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ OPTIMIZATION PANEL ══ -->
+    <div class="panel" id="panel-optimization">
+      <div class="page-title">Optimization Engine</div>
+      <div class="page-sub">Defragmentation, LRU caching, disk scheduling algorithms, and read/write performance analysis</div>
+
+      <div class="tabs" id="opt-tabs">
+        <div class="tab active" onclick="switchOptTab('defrag')">defragmentation</div>
+        <div class="tab" onclick="switchOptTab('cache')">LRU cache</div>
+        <div class="tab" onclick="switchOptTab('scheduler')">disk scheduler</div>
+        <div class="tab" onclick="switchOptTab('perf')">performance</div>
+      </div>
+
+      <!-- Defrag -->
+      <div class="tab-content active" id="opttab-defrag">
+        <div class="grid2 mb2">
+          <div class="card">
+            <div class="card-title">fragmentation analysis</div>
+            <canvas id="fragCanvas" height="140"></canvas>
+            <div class="grid3 mt1" style="gap:8px">
+              <div class="metric-card"><div class="metric-label">fragmentation</div><div class="metric-val val-amber" id="frag-pct">23%</div></div>
+              <div class="metric-card"><div class="metric-label">avg seek dist</div><div class="metric-val val-amber" id="frag-seek">48 blk</div></div>
+              <div class="metric-card"><div class="metric-label">contiguous runs</div><div class="metric-val val-accent" id="frag-runs">14</div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">before / after block layout</div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:6px">before defrag</div>
+            <div class="block-map mb2" id="defrag-before" style="grid-template-columns:repeat(32,1fr)"></div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:6px">after defrag</div>
+            <div class="block-map" id="defrag-after" style="grid-template-columns:repeat(32,1fr)"></div>
+          </div>
+        </div>
+        <div class="btn-row mb2">
+          <button class="btn btn-primary" onclick="runDefrag()">▶ run defragmentation</button>
+          <button class="btn" onclick="analyzeFragmentation()">↻ re-analyze</button>
+        </div>
+        <div class="log-box" id="defrag-log"><div class="log-dim">Defrag engine ready...</div></div>
+      </div>
+
+      <!-- LRU Cache -->
+      <div class="tab-content" id="opttab-cache">
+        <div class="grid2 mb2">
+          <div class="card">
+            <div class="card-title">cache configuration</div>
+            <div class="mb1">
+              <div class="input-label mb1">cache size (blocks)</div>
+              <input type="range" id="cache-size-slider" min="4" max="64" value="16" step="1" oninput="updateCacheSize(this.value)">
+              <div class="flex justify-between text-xs color-text3 mt1"><span>4</span><span id="cache-size-label">16 blocks</span><span>64</span></div>
+            </div>
+            <div class="mb1 mt2">
+              <div class="input-label mb1">replacement policy</div>
+              <select id="cache-policy">
+                <option value="lru">LRU — Least Recently Used</option>
+                <option value="lfu">LFU — Least Frequently Used</option>
+                <option value="fifo">FIFO — First In First Out</option>
+              </select>
+            </div>
+            <div class="mb1 mt2">
+              <div class="input-label mb1">access pattern</div>
+              <select id="cache-pattern">
+                <option value="seq">sequential access</option>
+                <option value="rand">random access</option>
+                <option value="local">locality-based (hot files)</option>
+                <option value="rep">repeated (same files)</option>
+              </select>
+            </div>
+            <button class="btn btn-primary mt1" onclick="simulateCache()">▶ simulate access pattern</button>
+          </div>
+          <div class="card">
+            <div class="card-title">cache performance</div>
+            <div class="grid2" style="gap:8px;margin-bottom:1rem">
+              <div class="metric-card"><div class="metric-label">hit rate</div><div class="metric-val val-green" id="cache-hit">0%</div></div>
+              <div class="metric-card"><div class="metric-label">miss rate</div><div class="metric-val val-red" id="cache-miss">0%</div></div>
+              <div class="metric-card"><div class="metric-label">hits</div><div class="metric-val val-accent" id="cache-hits-n">0</div></div>
+              <div class="metric-card"><div class="metric-label">misses</div><div class="metric-val val-amber" id="cache-misses-n">0</div></div>
+            </div>
+            <div class="card-title">cache state (slots)</div>
+            <div id="cache-slots"></div>
+          </div>
+        </div>
+        <div class="log-box" id="cache-log"><div class="log-dim">Cache simulation ready...</div></div>
+      </div>
+
+      <!-- Disk Scheduler -->
+      <div class="tab-content" id="opttab-scheduler">
+        <div class="grid2 mb2">
+          <div class="card">
+            <div class="card-title">I/O request queue</div>
+            <div class="mb1">
+              <div class="input-label mb1">add request (block number 0–1023)</div>
+              <div class="input-row">
+                <input type="text" id="sched-req" placeholder="e.g. 45 183 92 421 670" style="flex:1">
+                <button class="btn" onclick="addRequests()">+ add</button>
+              </div>
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">head position</div>
+              <input type="range" id="head-pos" min="0" max="1023" value="50" step="1" oninput="document.getElementById('head-label').textContent='block '+this.value">
+              <div class="text-xs color-text3 mt1" id="head-label">block 50</div>
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">algorithm</div>
+              <select id="sched-algo" onchange="runScheduler()">
+                <option value="fcfs">FCFS — First Come First Serve</option>
+                <option value="sstf">SSTF — Shortest Seek Time First</option>
+                <option value="scan">SCAN — Elevator</option>
+                <option value="cscan">C-SCAN — Circular Scan</option>
+              </select>
+            </div>
+            <button class="btn btn-primary mt1" onclick="runScheduler()">▶ run scheduler</button>
+            <button class="btn mt1" onclick="randomRequests()">⚡ random queue</button>
+          </div>
+          <div class="card">
+            <div class="card-title">seek arm visualization</div>
+            <canvas id="seekCanvas" height="200"></canvas>
+            <div class="mt1" id="algo-stats"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Performance -->
+      <div class="tab-content" id="opttab-perf">
+        <div class="grid2 mb2">
+          <div class="card">
+            <div class="card-title">read/write benchmark</div>
+            <div class="mb1">
+              <div class="input-label mb1">operation mix</div>
+              <select id="perf-op">
+                <option>50% read / 50% write</option>
+                <option>80% read / 20% write</option>
+                <option>100% read</option>
+                <option>100% write</option>
+                <option>random mixed</option>
+              </select>
+            </div>
+            <div class="mb1 mt1">
+              <div class="input-label mb1">block count (operations)</div>
+              <input type="range" id="perf-count" min="100" max="5000" value="1000" step="100" oninput="document.getElementById('perf-count-label').textContent=this.value+' ops'">
+              <div class="text-xs color-text3 mt1" id="perf-count-label">1000 ops</div>
+            </div>
+            <button class="btn btn-primary mt1" onclick="runBenchmark()">▶ run benchmark</button>
+          </div>
+          <div class="card">
+            <div class="card-title">benchmark results</div>
+            <div class="grid2" style="gap:8px">
+              <div class="metric-card"><div class="metric-label">throughput</div><div class="metric-val val-green" id="perf-tput">—</div><div class="metric-sub">MB/s</div></div>
+              <div class="metric-card"><div class="metric-label">avg latency</div><div class="metric-val val-accent" id="perf-lat">—</div><div class="metric-sub">µs</div></div>
+              <div class="metric-card"><div class="metric-label">IOPS</div><div class="metric-val val-purple" id="perf-iops">—</div></div>
+              <div class="metric-card"><div class="metric-label">queue depth</div><div class="metric-val val-amber" id="perf-qdepth">—</div></div>
+            </div>
+          </div>
+        </div>
+        <canvas id="perfCanvas" height="160"></canvas>
+      </div>
+    </div>
+
+    <!-- ══ ABOUT PANEL ══ -->
+    <div class="panel" id="panel-about">
+      <div class="page-title">About this project</div>
+      <div class="page-sub">File System Recovery and Optimization Tool — educational simulation of OS-level disk management concepts</div>
+
+      <div class="grid3 mb2">
+        <div class="module-card">
+          <div class="module-tag tag-coral">Module 1</div>
+          <div style="font-size:15px;font-weight:600;font-family:var(--font-display);margin-bottom:0.5rem">Recovery Engine</div>
+          <div style="font-size:12px;color:var(--text2)">Simulates disk failures and implements recovery techniques used in real operating systems.</div>
+          <ul class="feature-list">
+            <li>Crash severity simulation (mild/moderate/severe)</li>
+            <li>Write-ahead log (WAL) journal replay</li>
+            <li>Inode magic-byte scanning for orphaned files</li>
+            <li>Bad sector detection and remapping</li>
+            <li>Point-in-time snapshot restore</li>
+            <li>MBR and superblock reconstruction</li>
+          </ul>
+        </div>
+        <div class="module-card">
+          <div class="module-tag tag-purple">Module 2</div>
+          <div style="font-size:15px;font-weight:600;font-family:var(--font-display);margin-bottom:0.5rem">File System Manager</div>
+          <div style="font-size:12px;color:var(--text2)">Implements the full virtual file system stack — inodes, directories, block allocation, and CRUD operations.</div>
+          <ul class="feature-list">
+            <li>Inode table with metadata and block pointers</li>
+            <li>Hierarchical directory structure (B-tree)</li>
+            <li>Free-space bitmap management</li>
+            <li>File create / read / write / delete operations</li>
+            <li>Hard links and permission model</li>
+            <li>ext4-style block group organization</li>
+          </ul>
+        </div>
+        <div class="module-card">
+          <div class="module-tag tag-teal">Module 3</div>
+          <div style="font-size:15px;font-weight:600;font-family:var(--font-display);margin-bottom:0.5rem">Optimization Engine</div>
+          <div style="font-size:12px;color:var(--text2)">Analyzes and improves I/O performance through defragmentation, caching, and smart scheduling.</div>
+          <ul class="feature-list">
+            <li>Fragmentation analysis and compaction defrag</li>
+            <li>LRU / LFU / FIFO block cache simulation</li>
+            <li>Disk scheduling: FCFS, SSTF, SCAN, C-SCAN</li>
+            <li>Read-ahead prefetch buffer</li>
+            <li>I/O throughput and latency benchmarking</li>
+            <li>Before/after performance comparison</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card mb2">
+        <div class="card-title">technology stack</div>
+        <div class="grid4" style="gap:8px">
+          <div style="padding:10px;background:var(--surface);border-radius:var(--r);border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--text3);margin-bottom:4px">language</div>
+            <div style="font-size:13px;color:var(--text)">Python 3.10+</div>
+          </div>
+          <div style="padding:10px;background:var(--surface);border-radius:var(--r);border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--text3);margin-bottom:4px">GUI framework</div>
+            <div style="font-size:13px;color:var(--text)">PyQt5 / Tkinter</div>
+          </div>
+          <div style="padding:10px;background:var(--surface);border-radius:var(--r);border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--text3);margin-bottom:4px">virtual disk</div>
+            <div style="font-size:13px;color:var(--text)">SQLite / flat .img</div>
+          </div>
+          <div style="padding:10px;background:var(--surface);border-radius:var(--r);border:1px solid var(--border)">
+            <div style="font-size:10px;color:var(--text3);margin-bottom:4px">visualization</div>
+            <div style="font-size:13px;color:var(--text)">matplotlib / canvas</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">key concepts demonstrated</div>
+        <div class="grid2" style="gap:1rem">
+          <div>
+            <div style="font-size:12px;font-weight:500;margin-bottom:8px;color:var(--text)">file system internals</div>
+            <ul class="feature-list">
+              <li>Block allocation with bitmap and FAT</li>
+              <li>Inode structure and indirect block pointers</li>
+              <li>Directory entries as file-to-inode mappings</li>
+              <li>Superblock and group descriptor tables</li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:500;margin-bottom:8px;color:var(--text)">OS scheduling & optimization</div>
+            <ul class="feature-list">
+              <li>SCAN algorithm minimizes average seek distance</li>
+              <li>LRU cache improves hit rate with locality</li>
+              <li>Compaction defrag eliminates fragmentation</li>
+              <li>WAL journaling provides crash consistency</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  VIRTUAL DISK STATE
+// ══════════════════════════════════════════
+const BLOCK_COUNT = 1024;
+const BLOCK_SIZE = 4096; // 4KB
+
+// Block states: 0=free,1=used,2=frag,3=bad,4=sys,5=journal
+let blocks = new Uint8Array(BLOCK_COUNT);
+let crashed = false;
+let severity = 'mild';
+let journalEntries = [];
+let snapshots = [];
+let cacheHits = 0, cacheMisses = 0;
+
+// Init virtual disk
+function initDisk() {
+  blocks.fill(0);
+  // system/reserved 0–15
+  for(let i=0;i<16;i++) blocks[i] = 4;
+  // journal 16–31
+  for(let i=16;i<32;i++) blocks[i] = 5;
+  // files: fill ~61% with mixed used/frag
+  let seed = 42;
+  function rand() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed; }
+  let usedTarget = 600;
+  let used = 0;
+  for(let i=32;i<BLOCK_COUNT && used<usedTarget;i++) {
+    let r = rand() % 100;
+    if(r < 70) { blocks[i] = 1; used++; }
+    else if(r < 85) { blocks[i] = 2; used++; }
+    else if(r < 87) { blocks[i] = 3; }
+  }
+}
+
+// ── FILESYSTEM DATA ──
+let fs = {
+  inodes: [],
+  dirs: {}
+};
+
+function initFS() {
+  fs.dirs = {
+    '/': { type:'dir', children: ['home','var','etc','tmp','usr'] },
+    '/home': { type:'dir', children: ['user','guest'] },
+    '/home/user': { type:'dir', children: ['documents','photos','Downloads','notes.txt','config.cfg'] },
+    '/home/user/documents': { type:'dir', children: ['thesis.pdf','report_q3.docx','budget.xlsx'] },
+    '/home/user/photos': { type:'dir', children: ['vacation_2023.jpg','family.png','profile.jpg'] },
+    '/home/user/Downloads': { type:'dir', children: ['installer.tar.gz','data_backup.zip'] },
+    '/home/guest': { type:'dir', children: ['readme.txt'] },
+    '/var': { type:'dir', children: ['log','tmp','cache'] },
+    '/var/log': { type:'dir', children: ['syslog','kern.log','auth.log','dmesg'] },
+    '/var/cache': { type:'dir', children: ['apt','pip_cache'] },
+    '/etc': { type:'dir', children: ['fstab','passwd','hosts','hostname','resolv.conf'] },
+    '/tmp': { type:'dir', children: ['tmp_8f3a.sock','cache_pid1234'] },
+    '/usr': { type:'dir', children: ['bin','lib','share'] },
+    '/usr/bin': { type:'dir', children: [] },
+    '/usr/lib': { type:'dir', children: [] },
+  };
+  
+  let ino = 1;
+  fs.inodes = [
+    {id:ino++,name:'/',type:'dir',size:4096,blocks:1,perms:'drwxr-xr-x',modified:'2025-04-01',status:'ok'},
+    {id:ino++,name:'notes.txt',type:'file',size:2048,blocks:1,perms:'-rw-r--r--',modified:'2025-05-01',status:'ok'},
+    {id:ino++,name:'config.cfg',type:'file',size:512,blocks:1,perms:'-rw-------',modified:'2025-04-28',status:'ok'},
+    {id:ino++,name:'thesis.pdf',type:'file',size:2097152,blocks:512,perms:'-rw-r--r--',modified:'2025-03-15',status:'ok'},
+    {id:ino++,name:'report_q3.docx',type:'file',size:524288,blocks:128,perms:'-rw-rw-r--',modified:'2025-04-22',status:'ok'},
+    {id:ino++,name:'budget.xlsx',type:'file',size:131072,blocks:32,perms:'-rw-r--r--',modified:'2025-04-20',status:'ok'},
+    {id:ino++,name:'vacation_2023.jpg',type:'file',size:3145728,blocks:768,perms:'-rw-r--r--',modified:'2025-01-10',status:'fragmented'},
+    {id:ino++,name:'family.png',type:'file',size:1048576,blocks:256,perms:'-rw-r--r--',modified:'2025-02-14',status:'ok'},
+    {id:ino++,name:'installer.tar.gz',type:'file',size:6291456,blocks:1536,perms:'-rw-r--r--',modified:'2025-03-01',status:'fragmented'},
+    {id:ino++,name:'data_backup.zip',type:'file',size:4194304,blocks:1024,perms:'-rw-r--r--',modified:'2025-04-30',status:'ok'},
+    {id:ino++,name:'syslog',type:'file',size:8388608,blocks:2048,perms:'-rw-r-----',modified:'2025-05-04',status:'ok'},
+    {id:ino++,name:'kern.log',type:'file',size:4096,blocks:1,perms:'-rw-r-----',modified:'2025-05-04',status:'ok'},
+    {id:ino++,name:'fstab',type:'file',size:1024,blocks:1,perms:'-rw-r--r--',modified:'2025-01-01',status:'ok'},
+    {id:ino++,name:'passwd',type:'file',size:2048,blocks:1,perms:'-rw-r--r--',modified:'2025-03-10',status:'ok'},
+    {id:ino++,name:'hosts',type:'file',size:512,blocks:1,perms:'-rw-r--r--',modified:'2025-01-01',status:'ok'},
+  ];
+}
+
+// ══════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════
+function showPanel(name) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.sidebar-item').forEach(s=>s.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>{
+    if(b.textContent.trim().toLowerCase().includes(name.replace('filesystem','file system').split('').slice(0,4).join(''))) b.classList.add('active');
+  });
+  document.querySelectorAll('.sidebar-item').forEach(s=>{
+    const t = s.textContent.toLowerCase();
+    if(name==='overview'&&t.includes('overview')) s.classList.add('active');
+    if(name==='filesystem'&&t.includes('file system')) s.classList.add('active');
+    if(name==='recovery'&&t.includes('recovery')) s.classList.add('active');
+    if(name==='optimization'&&t.includes('optim')) s.classList.add('active');
+    if(name==='about'&&t.includes('about')) s.classList.add('active');
+  });
+  // Nav buttons
+  const navBtns = document.querySelectorAll('.nav-btn');
+  const idx = ['overview','filesystem','recovery','optimization','about'].indexOf(name);
+  if(idx>=0) navBtns[idx].classList.add('active');
+
+  if(name==='overview') renderOverview();
+  if(name==='filesystem') renderFS();
+  if(name==='recovery') renderRecovery();
+  if(name==='optimization') renderOpt();
+}
+
+// ══════════════════════════════════════════
+//  RENDER OVERVIEW
+// ══════════════════════════════════════════
+function renderBlockMap(containerId, blockArr) {
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  el.innerHTML = '';
+  const colors = ['','#378ADD','#EF9F27','#ff5252','#bb86fc','#ff7043'];
+  for(let i=0;i<BLOCK_COUNT;i++) {
+    const b = document.createElement('div');
+    b.className = 'block';
+    const state = blockArr[i];
+    if(state===0) b.className+=' b-free';
+    else b.style.background = colors[state] || 'var(--surface2)';
+    b.title = `Block ${i}: ${['free','used','fragmented','bad','system','journal'][state]||'free'}`;
+    el.appendChild(b);
+  }
+}
+
+function renderOverview() {
+  renderBlockMap('ov-blockmap', blocks);
+  renderIssues();
+}
+
+function renderIssues() {
+  const issues = [
+    {dot:'var(--red)',name:'Lost clusters (sda1)',count:'142',sev:'high'},
+    {dot:'var(--amber)',name:'Fragmented files',count:'23%',sev:'medium'},
+    {dot:'var(--amber)',name:'Orphaned inodes',count:'38',sev:'medium'},
+    {dot:'#378ADD',name:'Duplicate files detected',count:'91',sev:'low'},
+    {dot:'var(--amber)',name:'Journal recovery needed',count:'1 partition',sev:'medium'},
+    {dot:'#378ADD',name:'Temp files >30 days',count:'1.1 GB',sev:'low'},
+  ];
+  const el = document.getElementById('issue-list');
+  if(!el) return;
+  el.innerHTML = issues.map((is,i)=>`
+    <div class="flex items-center gap2" style="padding:7px 10px;border-radius:var(--r);border:1px solid var(--border);margin-bottom:4px;cursor:pointer;transition:background .1s" onmouseenter="this.style.background='var(--surface)'" onmouseleave="this.style.background=''" onclick="fixIssue(this,'${is.name}')">
+      <div style="width:7px;height:7px;border-radius:50%;background:${is.dot};flex-shrink:0"></div>
+      <div style="flex:1;font-size:12px">${is.name}</div>
+      <div style="font-size:11px;color:var(--text3)">${is.count}</div>
+      <div class="badge badge-${is.sev==='high'?'red':is.sev==='medium'?'amber':'blue'}" style="margin-left:8px">${is.sev}</div>
+      <button class="btn" style="padding:3px 10px;font-size:10px;margin-left:8px" id="fix-btn-${i}">fix</button>
+    </div>
+  `).join('');
+}
+
+function fixIssue(row, name) {
+  const btn = row.querySelector('.btn');
+  if(btn.textContent==='✓') return;
+  btn.textContent='...'; btn.disabled=true;
+  setTimeout(()=>{
+    btn.textContent='✓'; btn.style.color='var(--green)'; btn.style.borderColor='var(--green)';
+    addLog('ov-log',`[ok  ] fixed: ${name}`,'log-ok');
+    toast(`Fixed: ${name}`,'ok');
+    const health = parseInt(document.getElementById('ov-health').textContent)+2;
+    const newH = Math.min(100,health);
+    document.getElementById('ov-health').textContent=newH+'%';
+    document.getElementById('sb-health').textContent=newH+'%';
+  }, 800+Math.random()*600);
+}
+
+function runQuickScan() {
+  const msgs = [
+    {t:'[scan] reading partition tables...','c':'log-info'},
+    {t:'[scan] checking inode bitmap integrity...','c':'log-info'},
+    {t:'[warn] 3 orphaned inodes found on sda1','c':'log-warn'},
+    {t:'[scan] SMART test: all drives passing','c':'log-ok'},
+    {t:'[ok  ] quick scan complete','c':'log-ok'},
+  ];
+  let i=0;
+  const run = ()=>{
+    if(i>=msgs.length) return;
+    addLog('ov-log',msgs[i].t,msgs[i].c);
+    i++; setTimeout(run,300+Math.random()*200);
+  };
+  run();
+}
+
+// ══════════════════════════════════════════
+//  FILE SYSTEM
+// ══════════════════════════════════════════
+function renderFS() {
+  renderDirTree();
+  renderInodeTable();
+  renderBitmap('fs-bitmap');
+}
+
+function renderDirTree() {
+  const el = document.getElementById('dir-tree');
+  if(!el) return;
+  el.innerHTML = renderTreeNode('/',0);
+}
+
+function renderTreeNode(path, depth) {
+  const entry = fs.dirs[path];
+  const name = path==='/'?'/ (root)':path.split('/').pop();
+  const isDir = entry&&entry.type==='dir';
+  const icon = isDir?'📁':'📄';
+  let html = `<div class="tree-item" style="padding-left:${8+depth*16}px" onclick="selectTreeItem('${path}',${isDir})">${icon} ${name}</div>`;
+  if(isDir && entry.children && depth<3) {
+    html += `<div class="tree-children" style="border:none;padding:0;margin:0">`;
+    for(const child of entry.children) {
+      const childPath = path==='/'?'/'+child:path+'/'+child;
+      if(fs.dirs[childPath]) html += renderTreeNode(childPath, depth+1);
+      else html += `<div class="tree-item" style="padding-left:${8+(depth+1)*16}px" onclick="selectTreeItem('${childPath}',false)">📄 ${child}</div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+function selectTreeItem(path, isDir) {
+  document.querySelectorAll('.tree-item').forEach(t=>t.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  const name = path.split('/').pop() || '/';
+  const inode = fs.inodes.find(i=>i.name===name);
+  const el = document.getElementById('file-detail');
+  if(!el) return;
+  if(isDir) {
+    const entry = fs.dirs[path];
+    el.innerHTML = `
+      <div style="font-size:14px;font-weight:600;font-family:var(--font-display);margin-bottom:0.75rem">${path}</div>
+      <div class="grid2" style="gap:8px;margin-bottom:1rem">
+        <div class="metric-card"><div class="metric-label">type</div><div style="font-size:14px;color:var(--purple);font-weight:500">directory</div></div>
+        <div class="metric-card"><div class="metric-label">entries</div><div style="font-size:14px;font-weight:500">${entry?entry.children.length:0}</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3)">permissions: drwxr-xr-x</div>
+      <div style="font-size:11px;color:var(--text3)">last modified: 2025-05-04 08:14:02</div>
+    `;
+  } else {
+    const sz = inode?formatSize(inode.size):`${Math.floor(Math.random()*2048)+64} KB`;
+    el.innerHTML = `
+      <div style="font-size:14px;font-weight:600;font-family:var(--font-display);margin-bottom:0.75rem">${name}</div>
+      <div class="grid2" style="gap:8px;margin-bottom:1rem">
+        <div class="metric-card"><div class="metric-label">size</div><div style="font-size:14px;font-weight:500">${sz}</div></div>
+        <div class="metric-card"><div class="metric-label">inode</div><div style="font-size:14px;color:var(--accent);font-weight:500">#${inode?inode.id:Math.floor(Math.random()*100)+10}</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3);line-height:2">
+        <div>permissions: ${inode?inode.perms:'-rw-r--r--'}</div>
+        <div>last modified: ${inode?inode.modified:'2025-04-30'}</div>
+        <div>status: <span class="${inode&&inode.status==='fragmented'?'color-amber':'color-green'}">${inode?inode.status:'ok'}</span></div>
+        <div>path: ${path}</div>
+      </div>
+    `;
+  }
+}
+
+function formatSize(bytes) {
+  if(bytes>1048576) return (bytes/1048576).toFixed(1)+' MB';
+  if(bytes>1024) return (bytes/1024).toFixed(0)+' KB';
+  return bytes+' B';
+}
+
+let inodeFilter = '';
+function filterInodes() {
+  inodeFilter = document.getElementById('inode-search').value.toLowerCase();
+  renderInodeTable();
+}
+
+function renderInodeTable() {
+  const tbody = document.getElementById('inode-tbody');
+  if(!tbody) return;
+  const filtered = fs.inodes.filter(i=>i.name.toLowerCase().includes(inodeFilter));
+  tbody.innerHTML = filtered.map(i=>`
+    <tr>
+      <td class="color-accent">#${i.id}</td>
+      <td style="color:var(--text)">${i.name}</td>
+      <td><span class="badge ${i.type==='dir'?'badge-purple':'badge-blue'}">${i.type}</span></td>
+      <td>${formatSize(i.size)}</td>
+      <td>${i.blocks}</td>
+      <td style="color:var(--text3);font-family:var(--font-mono)">${i.perms}</td>
+      <td style="color:var(--text3)">${i.modified}</td>
+      <td><span class="badge ${i.status==='ok'?'badge-green':i.status==='fragmented'?'badge-amber':'badge-red'}">${i.status}</span></td>
+    </tr>
+  `).join('');
+}
+
+function renderBitmap(id) {
+  renderBlockMap(id, blocks);
+  const used = Array.from(blocks).filter(b=>b>0&&b!==0).length;
+  const free = BLOCK_COUNT - used;
+  const el1 = document.getElementById('bm-used');
+  const el2 = document.getElementById('bm-free');
+  if(el1) el1.textContent = used;
+  if(el2) el2.textContent = free;
+  const p1 = document.getElementById('bm-used-pct');
+  const p2 = document.getElementById('bm-free-pct');
+  if(p1) p1.textContent = (used/BLOCK_COUNT*100).toFixed(1)+'%';
+  if(p2) p2.textContent = (free/BLOCK_COUNT*100).toFixed(1)+'% available';
+}
+
+function createFile() {
+  const path = document.getElementById('op-path').value;
+  const name = document.getElementById('op-name').value;
+  const size = parseInt(document.getElementById('op-size').value)||64;
+  if(!name) { toast('Enter a filename','err'); return; }
+  const blocksNeeded = Math.ceil(size*1024/BLOCK_SIZE);
+  let allocated = 0;
+  for(let i=32;i<BLOCK_COUNT&&allocated<blocksNeeded;i++) {
+    if(blocks[i]===0) { blocks[i]=1; allocated++; }
+  }
+  const inode = {id:fs.inodes.length+1,name,type:'file',size:size*1024,blocks:blocksNeeded,perms:'-rw-r--r--',modified:'2025-05-04',status:'ok'};
+  fs.inodes.push(inode);
+  journalEntries.push({op:'CREATE',path:path+name,time:new Date().toLocaleTimeString(),blocks:blocksNeeded});
+  addLog('op-log',`[ok  ] created ${path}${name} (${size} KB, ${blocksNeeded} blocks)`,'log-ok');
+  toast(`Created ${name}`,'ok');
+  renderFS();
+  updateSidebarStats();
+}
+
+function createDir() {
+  const path = document.getElementById('op-path').value;
+  const name = document.getElementById('op-name').value;
+  if(!name) { toast('Enter a directory name','err'); return; }
+  const fullPath = path.endsWith('/')?path+name:path+'/'+name;
+  fs.dirs[fullPath] = {type:'dir',children:[]};
+  const inode = {id:fs.inodes.length+1,name,type:'dir',size:4096,blocks:1,perms:'drwxr-xr-x',modified:'2025-05-04',status:'ok'};
+  fs.inodes.push(inode);
+  addLog('op-log',`[ok  ] mkdir ${fullPath}`,'log-ok');
+  toast(`Created directory ${name}`,'ok');
+  renderFS();
+}
+
+function deleteFile() {
+  const name = document.getElementById('op-name').value;
+  if(!name) { toast('Enter a filename to delete','err'); return; }
+  const idx = fs.inodes.findIndex(i=>i.name===name);
+  if(idx===-1) { toast(`File not found: ${name}`,'err'); return; }
+  const inode = fs.inodes[idx];
+  // free blocks
+  let freed = 0;
+  for(let i=32;i<BLOCK_COUNT&&freed<inode.blocks;i++) {
+    if(blocks[i]===1) { blocks[i]=0; freed++; }
+  }
+  fs.inodes.splice(idx,1);
+  addLog('op-log',`[ok  ] deleted ${name}, freed ${freed} blocks`,'log-ok');
+  toast(`Deleted ${name}`,'ok');
+  renderFS();
+  updateSidebarStats();
+}
+
+function simulateRW() {
+  const path = document.getElementById('rw-path').value||'/home/user/document.txt';
+  const op = document.getElementById('rw-op').value;
+  const lat = op.includes('seq') ? (Math.random()*0.5+0.1).toFixed(2) : (Math.random()*3+0.5).toFixed(2);
+  const tput = op.includes('read') ? (Math.random()*200+50).toFixed(0) : (Math.random()*120+30).toFixed(0);
+  const el = document.getElementById('rw-output');
+  if(el) el.innerHTML = `
+    <div class="grid2 mt1" style="gap:8px">
+      <div class="metric-card"><div class="metric-label">latency</div><div style="font-size:18px;font-weight:600;color:var(--accent)">${lat} ms</div></div>
+      <div class="metric-card"><div class="metric-label">throughput</div><div style="font-size:18px;font-weight:600;color:var(--green)">${tput} MB/s</div></div>
+    </div>`;
+  addLog('op-log',`[io  ] ${op}: ${path} → ${lat}ms, ${tput} MB/s`,'log-info');
+}
+
+// ══════════════════════════════════════════
+//  RECOVERY ENGINE
+// ══════════════════════════════════════════
+function renderRecovery() {
+  renderBlockMap('crash-blockmap', blocks);
+  renderJournal();
+  renderBadSectors();
+  renderSnapshots();
+}
+
+function selectSeverity(sev, el) {
+  severity = sev;
+  document.querySelectorAll('.sev-card').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function triggerCrash() {
+  crashed = true;
+  addLog('crash-log','[⚡  ] CRASH TRIGGERED — severity: '+severity.toUpperCase(),'log-err');
+  
+  const severityMap = {mild:0.05, moderate:0.15, severe:0.35};
+  const pct = severityMap[severity];
+  
+  let corrupted = 0;
+  for(let i=0;i<BLOCK_COUNT;i++) {
+    if(Math.random()<pct && blocks[i]!==4) {
+      blocks[i] = 3;
+      corrupted++;
+    }
+  }
+  
+  if(severity==='moderate'||severity==='severe') {
+    // corrupt some journal entries
+    for(let i=16;i<28;i++) if(Math.random()<0.4) blocks[i]=3;
+    addLog('crash-log','[⚡  ] journal partially corrupted','log-err');
+  }
+  if(severity==='severe') {
+    // wipe superblock area
+    for(let i=0;i<8;i++) blocks[i]=3;
+    addLog('crash-log','[⚡  ] superblock wiped!','log-err');
+    addLog('crash-log','[⚡  ] MBR corrupted!','log-err');
+  }
+  
+  addLog('crash-log',`[err ] ${corrupted} blocks corrupted`,'log-err');
+  renderBlockMap('crash-blockmap', blocks);
+  
+  document.getElementById('sb-bad').textContent = Array.from(blocks).filter(b=>b===3).length;
+  document.getElementById('rec-bad').textContent = Array.from(blocks).filter(b=>b===3).length;
+  
+  updateSidebarStats();
+  toast(`Crash triggered: ${corrupted} blocks corrupted`,'err');
+}
+
+function runRecovery() {
+  if(!crashed) { toast('No crash to recover from','info'); }
+  const prog = document.getElementById('rec-progress');
+  if(prog) prog.classList.add('active');
+  
+  const steps = [
+    {label:'mounting filesystem in repair mode...', cls:'log-info', delay:0},
+    {label:'reading journal from sector 16–31...', cls:'log-info', delay:400},
+    {label:'replaying '+journalEntries.length+' committed journal entries...', cls:'log-info', delay:800},
+    {label:'scanning inode table for orphaned entries...', cls:'log-warn', delay:1200},
+    {label:'recovered 12 orphaned inodes', cls:'log-ok', delay:1600},
+    {label:'rebuilding free-space bitmap...', cls:'log-info', delay:2000},
+    {label:'remapping '+Array.from(blocks).filter(b=>b===3).length+' bad sectors...', cls:'log-warn', delay:2400},
+    {label:'recovery complete — filesystem consistent', cls:'log-ok', delay:3000},
+  ];
+  
+  const stepsEl = document.getElementById('rec-steps');
+  if(stepsEl) stepsEl.innerHTML = '';
+  
+  steps.forEach((s,i)=>{
+    setTimeout(()=>{
+      addLog('crash-log','[rec ] '+s.label, s.cls);
+      if(stepsEl) {
+        const div = document.createElement('div');
+        div.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px';
+        div.innerHTML = `<span style="color:var(--green)">✓</span> <span style="color:var(--text2)">${s.label}</span>`;
+        stepsEl.appendChild(div);
+      }
+      if(i===steps.length-1) finishRecovery();
+    }, s.delay);
+  });
+}
+
+function finishRecovery() {
+  // Restore bad blocks
+  let restored = 0;
+  for(let i=0;i<BLOCK_COUNT;i++) {
+    if(blocks[i]===3) { blocks[i] = i<16?4:i<32?5:1; restored++; }
+  }
+  crashed = false;
+  renderBlockMap('crash-blockmap', blocks);
+  document.getElementById('rec-files').textContent = '12';
+  document.getElementById('rec-data').textContent = '2.4 MB';
+  document.getElementById('rec-bad').textContent = '0';
+  document.getElementById('sb-bad').textContent = '0';
+  updateSidebarStats();
+  toast('Recovery complete — filesystem consistent','ok');
+  // add snapshot
+  snapshots.push({name:'post-recovery-'+Date.now(), time:new Date().toLocaleTimeString(), size:'3.8 MB'});
+  renderSnapshots();
+}
+
+function resetDisk() {
+  initDisk();
+  crashed = false;
+  journalEntries = [];
+  renderBlockMap('crash-blockmap', blocks);
+  document.getElementById('crash-log').innerHTML = '<div class="log-ok">[ready] disk state reset to nominal</div>';
+  document.getElementById('rec-files').textContent = '0';
+  document.getElementById('rec-data').textContent = '0 MB';
+  document.getElementById('rec-bad').textContent = '7';
+  const prog = document.getElementById('rec-progress');
+  if(prog) prog.classList.remove('active');
+  updateSidebarStats();
+  toast('Disk reset to nominal','info');
+}
+
+function renderJournal() {
+  const el = document.getElementById('journal-entries');
+  if(!el) return;
+  const entries = journalEntries.length>0 ? journalEntries : [
+    {op:'WRITE',path:'/home/user/thesis.pdf',time:'08:12:44',blocks:4},
+    {op:'CREATE',path:'/home/user/notes.txt',time:'08:13:01',blocks:1},
+    {op:'DELETE',path:'/tmp/cache_old',time:'08:13:55',blocks:8},
+  ];
+  el.innerHTML = entries.slice(-6).map(e=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:var(--r);border:1px solid var(--border);margin-bottom:4px;font-size:11px">
+      <span class="badge badge-${e.op==='CREATE'?'green':e.op==='DELETE'?'red':'blue'}">${e.op}</span>
+      <span style="flex:1;color:var(--text2)">${e.path}</span>
+      <span style="color:var(--text3)">${e.time}</span>
+      <span style="color:var(--text3)">${e.blocks} blk</span>
+    </div>
+  `).join('');
+  document.getElementById('rec-journal').textContent = entries.length;
+}
+
+function replayJournal() {
+  addLog('crash-log','[wal ] replaying write-ahead log...','log-info');
+  setTimeout(()=>addLog('crash-log','[wal ] '+journalEntries.length+' entries replayed successfully','log-ok'),500);
+  toast('Journal replayed successfully','ok');
+}
+
+function runInodeScan() {
+  const el = document.getElementById('orphan-list');
+  if(!el) return;
+  el.innerHTML = '<div style="color:var(--text3);font-size:12px">Scanning...</div>';
+  setTimeout(()=>{
+    const orphans = [
+      {inode:237,file:'lost_photo_001.jpg',size:'2.1 MB'},
+      {inode:412,file:'deleted_doc.pdf',size:'340 KB'},
+      {inode:518,file:'temp_archive.zip',size:'4.8 MB'},
+    ];
+    el.innerHTML = orphans.map(o=>`
+      <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r);border:1px solid var(--border);margin-bottom:4px">
+        <span class="color-amber" style="font-size:11px">inode #${o.inode}</span>
+        <span style="flex:1;font-size:12px">${o.file}</span>
+        <span style="color:var(--text3);font-size:11px">${o.size}</span>
+        <button class="btn btn-success" style="padding:3px 8px;font-size:10px" onclick="toast('Recovered: ${o.file}','ok');this.textContent='✓ recovered';this.disabled=true">restore</button>
+      </div>
+    `).join('');
+    toast('Found 3 orphaned inodes','info');
+  },1000);
+}
+
+function renderBadSectors() {
+  const el = document.getElementById('bad-sector-display');
+  if(!el) return;
+  const bad = [];
+  for(let i=0;i<BLOCK_COUNT;i++) if(blocks[i]===3) bad.push(i);
+  if(bad.length===0) {
+    el.innerHTML = '<div style="color:var(--green);font-size:12px">No bad sectors detected</div>';
+    return;
+  }
+  el.innerHTML = `<div style="font-size:11px;color:var(--text3);margin-bottom:6px">${bad.length} bad sectors detected</div>` +
+    bad.slice(0,12).map(b=>`<span class="badge badge-red" style="margin:2px">blk ${b}</span>`).join('') +
+    (bad.length>12?`<span style="color:var(--text3);font-size:11px"> +${bad.length-12} more</span>`:'');
+}
+
+function renderSnapshots() {
+  const el = document.getElementById('snapshot-list');
+  if(!el) return;
+  const all = [{name:'initial-state',time:'08:00:00',size:'3.2 MB'},...snapshots];
+  el.innerHTML = all.map(s=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r);border:1px solid var(--border);margin-bottom:4px">
+      <span style="color:var(--accent);font-size:12px">◈ ${s.name}</span>
+      <span style="flex:1;font-size:11px;color:var(--text3)">${s.time}</span>
+      <span style="font-size:11px;color:var(--text3)">${s.size}</span>
+      <button class="btn" style="padding:3px 8px;font-size:10px" onclick="toast('Restored to ${s.name}','ok')">restore</button>
+    </div>
+  `).join('');
+}
+
+function takeSnapshot() {
+  snapshots.push({name:'snapshot-'+Date.now(),time:new Date().toLocaleTimeString(),size:'3.'+(Math.floor(Math.random()*9)+1)+' MB'});
+  renderSnapshots();
+  toast('Snapshot taken','ok');
+}
+
+// ══════════════════════════════════════════
+//  OPTIMIZATION ENGINE
+// ══════════════════════════════════════════
+let fragPct = 23;
+let cacheSize = 16;
+let schedRequests = [98, 183, 37, 122, 14, 124, 65, 67];
+let headPosition = 50;
+let perfData = [];
+
+function renderOpt() {
+  drawFragChart();
+  renderDefragMaps();
+  renderCacheSlots([]);
+  randomRequests();
+  runScheduler();
+}
+
+function drawFragChart() {
+  const canvas = document.getElementById('fragCanvas');
+  if(!canvas) return;
+  canvas.width = canvas.offsetWidth || 600;
+  canvas.height = 140;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  const files = [
+    {name:'thesis.pdf',frag:45,color:'#378ADD'},
+    {name:'vacation.jpg',frag:78,color:'#EF9F27'},
+    {name:'installer.gz',frag:62,color:'#ff7043'},
+    {name:'syslog',frag:12,color:'#00e676'},
+    {name:'backup.zip',frag:8,color:'#bb86fc'},
+  ];
+  const barH = 18, gap = 8;
+  files.forEach((f,i)=>{
+    const y = 10 + i*(barH+gap);
+    const maxW = canvas.width - 120;
+    ctx.fillStyle = '#1a1f2a';
+    ctx.fillRect(90, y, maxW, barH);
+    ctx.fillStyle = f.color;
+    ctx.fillRect(90, y, maxW*f.frag/100, barH);
+    ctx.fillStyle = '#8b95a8';
+    ctx.font = '11px JetBrains Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(f.name, 86, y+13);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#e8ecf4';
+    ctx.fillText(f.frag+'%', 94 + maxW*f.frag/100, y+13);
+  });
+}
+
+function renderDefragMaps() {
+  const before = document.getElementById('defrag-before');
+  const after = document.getElementById('defrag-after');
+  if(!before||!after) return;
+  
+  // Before: fragmented layout
+  before.innerHTML = '';
+  after.innerHTML = '';
+  
+  const colors = ['#378ADD','#EF9F27','#bb86fc','#ff7043','#00e676','#5ba4e8'];
+  let fileColors = [];
+  for(let i=0;i<128;i++) {
+    if(i<8) fileColors.push(4); // sys
+    else if(i<16) fileColors.push(5); // journal
+    else {
+      // fragmented: random file colors
+      const r = Math.random();
+      if(r<0.6) fileColors.push(Math.floor(Math.random()*6)+10);
+      else if(r<0.75) fileColors.push(-1); // frag
+      else fileColors.push(0);
+    }
+  }
+  
+  const colorMap = ['','#378ADD','#EF9F27','#ff5252','#bb86fc','#ff7043','','','','','','#378ADD','#EF9F27','#bb86fc','#ff7043','#00e676','#5ba4e8'];
+  
+  fileColors.forEach(c=>{
+    const b = document.createElement('div');
+    b.className = 'block';
+    if(c===0) b.classList.add('b-free');
+    else if(c===-1) b.style.background = 'var(--amber)';
+    else if(colorMap[c]) b.style.background = colorMap[c];
+    else b.style.background = '#378ADD';
+    before.appendChild(b);
+  });
+  
+  // After: contiguous layout
+  let afterColors = [];
+  for(let i=0;i<128;i++) {
+    if(i<8) afterColors.push(4);
+    else if(i<16) afterColors.push(5);
+    else if(i<30) afterColors.push(11);
+    else if(i<42) afterColors.push(12);
+    else if(i<55) afterColors.push(13);
+    else if(i<62) afterColors.push(14);
+    else if(i<68) afterColors.push(15);
+    else afterColors.push(0);
+  }
+  
+  afterColors.forEach(c=>{
+    const b = document.createElement('div');
+    b.className = 'block';
+    if(c===0) b.classList.add('b-free');
+    else if(colorMap[c]) b.style.background = colorMap[c];
+    else b.style.background = '#378ADD';
+    after.appendChild(b);
+  });
+}
+
+function analyzeFragmentation() {
+  fragPct = Math.floor(Math.random()*20+15);
+  document.getElementById('frag-pct').textContent = fragPct+'%';
+  document.getElementById('frag-seek').textContent = Math.floor(fragPct*2)+' blk';
+  document.getElementById('frag-runs').textContent = Math.floor(100/fragPct);
+  document.getElementById('ov-frag').textContent = fragPct+'%';
+  drawFragChart();
+}
+
+function runDefrag() {
+  const steps = ['analyzing block layout...','moving fragmented clusters...','consolidating free space...','rebuilding directory entries...','updating inode block pointers...','verifying filesystem consistency...','defragmentation complete'];
+  let i=0;
+  addLog('defrag-log','[defrag] starting defragmentation engine','log-info');
+  const run=()=>{
+    if(i>=steps.length) {
+      fragPct = Math.floor(fragPct*0.1);
+      document.getElementById('frag-pct').textContent = fragPct+'%';
+      document.getElementById('frag-seek').textContent = Math.floor(fragPct*2)+' blk';
+      document.getElementById('frag-runs').textContent = '1';
+      document.getElementById('ov-frag').textContent = fragPct+'%';
+      renderDefragMaps();
+      toast('Defragmentation complete — fragmentation reduced to '+fragPct+'%','ok');
+      return;
+    }
+    addLog('defrag-log','[defrag] '+steps[i],'log-info');
+    i++; setTimeout(run, 350+Math.random()*200);
+  };
+  run();
+}
+
+function updateCacheSize(v) {
+  cacheSize = parseInt(v);
+  document.getElementById('cache-size-label').textContent = v+' blocks';
+  renderCacheSlots(Array(Math.min(cacheSize,12)).fill(null));
+}
+
+function renderCacheSlots(data) {
+  const el = document.getElementById('cache-slots');
+  if(!el) return;
+  const count = Math.min(cacheSize, 16);
+  el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin-top:6px">`;
+  let html = '';
+  for(let i=0;i<count;i++) {
+    const used = data[i]!=null;
+    html += `<div style="height:22px;border-radius:3px;background:${used?'#378ADD':'var(--surface2)'};border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:9px;color:${used?'white':'var(--text3)'}">${used?data[i]:''}</div>`;
+  }
+  el.innerHTML = html;
+}
+
+function simulateCache() {
+  const policy = document.getElementById('cache-policy').value;
+  const pattern = document.getElementById('cache-pattern').value;
+  cacheHits=0; cacheMisses=0;
+  addLog('cache-log','[cache] starting simulation: policy='+policy+' pattern='+pattern,'log-info');
+  
+  const ops = 200;
+  const cacheSet = new Map();
+  const accessSeq = [];
+  
+  for(let i=0;i<ops;i++) {
+    let blk;
+    if(pattern==='seq') blk=i%80;
+    else if(pattern==='rand') blk=Math.floor(Math.random()*BLOCK_COUNT);
+    else if(pattern==='local') blk=Math.floor(Math.random()*20)+10;
+    else blk=Math.floor(Math.random()*5)*10+Math.floor(Math.random()*3);
+    accessSeq.push(blk);
+  }
+  
+  const cache = [];
+  for(const blk of accessSeq) {
+    if(cache.includes(blk)) {
+      cacheHits++;
+      if(policy==='lru') { cache.splice(cache.indexOf(blk),1); cache.push(blk); }
+    } else {
+      cacheMisses++;
+      if(cache.length>=cacheSize) {
+        if(policy==='lru'||policy==='fifo') cache.shift();
+        else cache.splice(Math.floor(Math.random()*cache.length),1);
+      }
+      cache.push(blk);
+    }
+  }
+  
+  const hitRate = Math.round(cacheHits/ops*100);
+  document.getElementById('cache-hit').textContent = hitRate+'%';
+  document.getElementById('cache-miss').textContent = (100-hitRate)+'%';
+  document.getElementById('cache-hits-n').textContent = cacheHits;
+  document.getElementById('cache-misses-n').textContent = cacheMisses;
+  
+  renderCacheSlots(cache.map(b=>b));
+  addLog('cache-log',`[cache] simulation complete: ${hitRate}% hit rate (${cacheHits} hits, ${cacheMisses} misses)`,'log-ok');
+  toast(`Cache simulation: ${hitRate}% hit rate`,'ok');
+}
+
+function randomRequests() {
+  const reqs = [];
+  for(let i=0;i<8;i++) reqs.push(Math.floor(Math.random()*1024));
+  schedRequests = reqs;
+  document.getElementById('sched-req').value = reqs.join(' ');
+}
+
+function addRequests() {
+  const val = document.getElementById('sched-req').value;
+  const reqs = val.split(/[\s,]+/).map(Number).filter(n=>!isNaN(n)&&n>=0&&n<1024);
+  if(reqs.length===0) { toast('Enter valid block numbers 0–1023','err'); return; }
+  schedRequests = reqs;
+  runScheduler();
+}
+
+function runScheduler() {
+  const algoEl = document.getElementById('sched-algo');
+  if(!algoEl) return;
+  const algo = algoEl.value;
+  headPosition = parseInt(document.getElementById('head-pos').value)||50;
+  
+  let order = [...schedRequests];
+  let head = headPosition;
+  let totalSeek = 0;
+  let seekPath = [head];
+  
+  if(algo==='fcfs') {
+    order.forEach(r=>{ totalSeek+=Math.abs(r-head); head=r; seekPath.push(r); });
+  } else if(algo==='sstf') {
+    let remaining = [...order];
+    while(remaining.length>0) {
+      let minDist=Infinity, minIdx=0;
+      remaining.forEach((r,i)=>{ if(Math.abs(r-head)<minDist){minDist=Math.abs(r-head);minIdx=i;} });
+      totalSeek+=minDist; head=remaining[minIdx]; seekPath.push(head); remaining.splice(minIdx,1);
+    }
+  } else if(algo==='scan') {
+    let sorted = [...order].sort((a,b)=>a-b);
+    let above = sorted.filter(r=>r>=head);
+    let below = sorted.filter(r=>r<head).reverse();
+    [...above,...below].forEach(r=>{ totalSeek+=Math.abs(r-head); head=r; seekPath.push(r); });
+  } else { // cscan
+    let sorted = [...order].sort((a,b)=>a-b);
+    let above = sorted.filter(r=>r>=head);
+    let below = sorted.filter(r=>r<head);
+    [...above,...below].forEach(r=>{ totalSeek+=Math.abs(r-head); head=r; seekPath.push(r); });
+  }
+  
+  drawSeekChart(seekPath);
+  renderAlgoStats(algo, totalSeek);
+}
+
+function drawSeekChart(seekPath) {
+  const canvas = document.getElementById('seekCanvas');
+  if(!canvas) return;
+  canvas.width = canvas.offsetWidth || 500;
+  canvas.height = 200;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  const pad = 40;
+  const w = canvas.width - pad*2;
+  const h = canvas.height - pad*2;
+  
+  // Grid lines
+  ctx.strokeStyle = '#252d3d';
+  ctx.lineWidth = 0.5;
+  for(let i=0;i<=4;i++) {
+    const y = pad + h*i/4;
+    ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(canvas.width-pad,y); ctx.stroke();
+    ctx.fillStyle='#4d5a6e'; ctx.font='9px JetBrains Mono,monospace'; ctx.textAlign='right';
+    ctx.fillText(Math.round(1024*(1-i/4)),pad-4,y+3);
+  }
+  
+  // Axis labels
+  ctx.fillStyle='#4d5a6e'; ctx.font='9px JetBrains Mono,monospace'; ctx.textAlign='center';
+  for(let i=0;i<seekPath.length;i++) {
+    const x = pad + w*i/(seekPath.length-1||1);
+    ctx.fillText(i,x,canvas.height-8);
+  }
+  
+  // Seek path
+  ctx.strokeStyle='#00d4ff'; ctx.lineWidth=2; ctx.lineJoin='round';
+  ctx.beginPath();
+  seekPath.forEach((pos,i)=>{
+    const x = pad + w*i/(seekPath.length-1||1);
+    const y = pad + h*(1-pos/1023);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  
+  // Dots
+  seekPath.forEach((pos,i)=>{
+    const x = pad + w*i/(seekPath.length-1||1);
+    const y = pad + h*(1-pos/1023);
+    ctx.fillStyle = i===0 ? '#ffab00' : '#00d4ff';
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#8b95a8'; ctx.font='9px JetBrains Mono,monospace'; ctx.textAlign='center';
+    if(i>0) ctx.fillText(pos,x,y-6);
+  });
+}
+
+function renderAlgoStats(current, totalSeek) {
+  const el = document.getElementById('algo-stats');
+  if(!el) return;
+  
+  // Compute stats for all algos for comparison
+  const algos = ['fcfs','sstf','scan','cscan'];
+  const names = {fcfs:'FCFS',sstf:'SSTF',scan:'SCAN',cscan:'C-SCAN'};
+  const seeks = {};
+  
+  algos.forEach(algo=>{
+    let h = headPosition, total=0;
+    let order = [...schedRequests];
+    if(algo==='fcfs') {
+      order.forEach(r=>{ total+=Math.abs(r-h); h=r; });
+    } else if(algo==='sstf') {
+      let remaining=[...order];
+      while(remaining.length>0){
+        let md=Infinity,mi=0;
+        remaining.forEach((r,i)=>{if(Math.abs(r-h)<md){md=Math.abs(r-h);mi=i;}});
+        total+=md;h=remaining[mi];remaining.splice(mi,1);
+      }
+    } else {
+      let sorted=[...order].sort((a,b)=>a-b);
+      let above=sorted.filter(r=>r>=h),below=sorted.filter(r=>r<h).reverse();
+      const seq=algo==='scan'?[...above,...below]:[...above,...below];
+      seq.forEach(r=>{total+=Math.abs(r-h);h=r;});
+    }
+    seeks[algo]=total;
+  });
+  
+  const best = Object.entries(seeks).sort((a,b)=>a[1]-b[1])[0][0];
+  
+  el.innerHTML = algos.map(a=>`
+    <div class="algo-stat ${a===best?'best':''}">
+      <span style="font-size:12px;color:${a===current?'var(--accent)':'var(--text2)'}">${names[a]}</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:12px;font-weight:${a===best?'600':'400'};color:${a===best?'var(--green)':'var(--text2)'}">${seeks[a]} seeks</span>
+        ${a===best?'<span class="badge badge-green">best</span>':''}
+        ${a===current&&a!==best?'<span class="badge badge-blue">current</span>':''}
+      </div>
+    </div>
+  `).join('');
+}
+
+let perfHistory = [];
+function runBenchmark() {
+  const ops = parseInt(document.getElementById('perf-count').value)||1000;
+  const opType = document.getElementById('perf-op').value;
+  
+  const isRead = opType.includes('read');
+  const isMixed = opType.includes('mixed')||opType.includes('50');
+  
+  const baseTput = isRead ? 250 : 180;
+  const tput = (baseTput + Math.random()*80 - 40).toFixed(1);
+  const lat = (1000/tput * BLOCK_SIZE/1048576 * 1000).toFixed(1);
+  const iops = Math.round(tput*1048576/BLOCK_SIZE);
+  const qd = Math.floor(Math.random()*16)+4;
+  
+  document.getElementById('perf-tput').textContent = tput;
+  document.getElementById('perf-lat').textContent = lat;
+  document.getElementById('perf-iops').textContent = iops.toLocaleString();
+  document.getElementById('perf-qdepth').textContent = qd;
+  
+  perfHistory.push({label:opType.slice(0,12),tput:parseFloat(tput)});
+  if(perfHistory.length>8) perfHistory.shift();
+  drawPerfChart();
+  toast(`Benchmark: ${tput} MB/s, ${lat}µs avg latency`,'ok');
+}
+
+function drawPerfChart() {
+  const canvas = document.getElementById('perfCanvas');
+  if(!canvas) return;
+  canvas.width = canvas.offsetWidth || 600;
+  canvas.height = 160;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  if(perfHistory.length<2) {
+    ctx.fillStyle='#4d5a6e'; ctx.font='12px JetBrains Mono,monospace'; ctx.textAlign='center';
+    ctx.fillText('Run benchmark to see performance chart',canvas.width/2,80);
+    return;
+  }
+  
+  const pad={t:20,r:20,b:30,l:50};
+  const w=canvas.width-pad.l-pad.r, h=canvas.height-pad.t-pad.b;
+  const maxV=Math.max(...perfHistory.map(p=>p.tput))*1.2;
+  
+  // Grid
+  ctx.strokeStyle='#252d3d'; ctx.lineWidth=0.5;
+  for(let i=0;i<=4;i++){
+    const y=pad.t+h*i/4;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+w,y);ctx.stroke();
+    ctx.fillStyle='#4d5a6e';ctx.font='9px JetBrains Mono,monospace';ctx.textAlign='right';
+    ctx.fillText(Math.round(maxV*(1-i/4)),pad.l-4,y+3);
+  }
+  
+  // Area fill
+  ctx.beginPath();
+  perfHistory.forEach((p,i)=>{
+    const x=pad.l+w*i/(perfHistory.length-1);
+    const y=pad.t+h*(1-p.tput/maxV);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.lineTo(pad.l+w*(perfHistory.length-1)/(perfHistory.length-1),pad.t+h);
+  ctx.lineTo(pad.l,pad.t+h);
+  ctx.closePath();
+  ctx.fillStyle='rgba(0,212,255,0.08)'; ctx.fill();
+  
+  // Line
+  ctx.beginPath(); ctx.strokeStyle='#00d4ff'; ctx.lineWidth=2;
+  perfHistory.forEach((p,i)=>{
+    const x=pad.l+w*i/(perfHistory.length-1);
+    const y=pad.t+h*(1-p.tput/maxV);
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  
+  // Dots + labels
+  perfHistory.forEach((p,i)=>{
+    const x=pad.l+w*i/(perfHistory.length-1);
+    const y=pad.t+h*(1-p.tput/maxV);
+    ctx.fillStyle='#00d4ff'; ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#8b95a8'; ctx.font='9px JetBrains Mono,monospace'; ctx.textAlign='center';
+    ctx.fillText(p.tput.toFixed(0),x,y-6);
+    ctx.fillText(p.label.slice(0,8),x,canvas.height-8);
+  });
+  
+  ctx.fillStyle='#4d5a6e'; ctx.font='10px JetBrains Mono,monospace'; ctx.textAlign='left';
+  ctx.save(); ctx.translate(12,pad.t+h/2); ctx.rotate(-Math.PI/2);
+  ctx.textAlign='center'; ctx.fillText('MB/s',0,0); ctx.restore();
+}
+
+// ══════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════
+function addLog(id, msg, cls='log-dim') {
+  const el = document.getElementById(id);
+  if(!el) return;
+  const line = document.createElement('div');
+  line.className = 'log-line '+cls;
+  line.textContent = msg;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function toast(msg, type='info') {
+  const wrap = document.getElementById('toast-wrap');
+  const t = document.createElement('div');
+  t.className = 'toast toast-'+(type==='ok'?'ok':type==='err'?'err':'info');
+  t.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(()=>t.remove(),3000);
+}
+
+function updateSidebarStats() {
+  const used = Array.from(blocks).filter(b=>b>0).length;
+  const free = BLOCK_COUNT - used;
+  const bad = Array.from(blocks).filter(b=>b===3).length;
+  document.getElementById('sb-used').textContent = used;
+  document.getElementById('sb-free').textContent = free;
+  document.getElementById('sb-bad').textContent = bad;
+  document.getElementById('sb-files').textContent = fs.inodes.filter(i=>i.type==='file').length;
+  document.getElementById('sb-dirs').textContent = Object.keys(fs.dirs).length;
+  const health = Math.max(50,100-bad*2-Math.floor(fragPct/3));
+  document.getElementById('sb-health').textContent = health+'%';
+  document.getElementById('ov-health').textContent = health+'%';
+  document.getElementById('ov-clusters').textContent = bad*3;
+  const p1 = Math.round(used/BLOCK_COUNT*100);
+  document.getElementById('sb1-pct').textContent = p1+'%';
+  document.getElementById('sb1').style.width = p1+'%';
+}
+
+function switchFsTab(name) {
+  document.querySelectorAll('#fs-tabs .tab').forEach((t,i)=>{
+    const names=['browser','inode','bitmap','ops'];
+    t.classList.toggle('active',names[i]===name);
+  });
+  document.querySelectorAll('[id^=fstab-]').forEach(p=>p.classList.remove('active'));
+  document.getElementById('fstab-'+name).classList.add('active');
+  if(name==='bitmap') renderBitmap('fs-bitmap');
+}
+
+function switchRecTab(name) {
+  document.querySelectorAll('#rec-tech-tabs .tab').forEach((t,i)=>{
+    const names=['journal','inode','backup'];
+    t.classList.toggle('active',names[i]===name);
+  });
+  document.querySelectorAll('[id^=rectab-]').forEach(p=>p.classList.remove('active'));
+  document.getElementById('rectab-'+name).classList.add('active');
+}
+
+function switchOptTab(name) {
+  document.querySelectorAll('#opt-tabs .tab').forEach((t,i)=>{
+    const names=['defrag','cache','scheduler','perf'];
+    t.classList.toggle('active',names[i]===name);
+  });
+  document.querySelectorAll('[id^=opttab-]').forEach(p=>p.classList.remove('active'));
+  document.getElementById('opttab-'+name).classList.add('active');
+  if(name==='scheduler') { randomRequests(); runScheduler(); }
+  if(name==='perf') drawPerfChart();
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+initDisk();
+initFS();
+renderOverview();
+updateSidebarStats();
+
+// Resize handlers for canvas
+window.addEventListener('resize', ()=>{
+  const active = document.querySelector('.panel.active');
+  if(!active) return;
+  if(active.id==='panel-optimization') {
+    drawFragChart();
+    drawPerfChart();
+    const ap = document.querySelector('#opt-tabs .tab.active');
+    if(ap&&ap.textContent.includes('scheduler')) runScheduler();
+  }
+});
+</script>
+</body>
+</html>
